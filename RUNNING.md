@@ -23,7 +23,7 @@ On the GPU machine:
 - A Google Cloud Translation API key (for the Google baseline)
 
 ```bash
-git clone <your-repo-url> translation-project
+git clone https://github.com/emirhandelen/translation-comparison.git translation-project
 cd translation-project
 ```
 
