@@ -68,6 +68,10 @@ defines Egyptian and Moroccan Arabic and is easy to extend to other languages.
 - **OPUS-MT Arabic → English** (`Helsinki-NLP/opus-mt-ar-en`, same family as the
   `opus-mt-tc-big-ar-en` candidate) was loaded and translated on CPU; the `hf_seq2seq_local`
   provider includes a fallback for legacy `.bin` checkpoints under PyTorch 2.6+.
+- **Language-specific fine-tunes** were smoke-tested on CPU: `miscovery/arabic-egyptian-to-english-77m`
+  translated both Egyptian and MSA social examples well; `Rogendo/sw-en` produced a poor
+  translation of a Swahili social example (`huduma` → "ministry"), which is why specialized
+  models are tested rather than assumed to win.
 - **Google NMT has not been run yet** because no API key is configured in this workspace.
   Once `GOOGLE_TRANSLATE_API_KEY` is set, the same harness will run it and produce paired
   comparisons.

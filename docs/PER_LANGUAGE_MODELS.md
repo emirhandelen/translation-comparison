@@ -26,23 +26,51 @@ from **your** data.
 | **facebook/nllb-200-3.3B** | 3.3B | Swahili, Arabic (MSA/Egyptian/Moroccan), Turkish | CC-BY-NC-4.0 | Proven multilingual baseline; official FLORES-200 chrF++: sw→en 65.0, ar→en 65.8, tr→en 63.9. Non-commercial license. |
 | **facebook/seamless-m4t-v2-large** | 2.3B | Swahili, Arabic (MSA/Egyptian/Moroccan), Turkish | CC-BY-NC-4.0 | Older but strong multilingual model with explicit dialect support. Non-commercial license. |
 
-### What about language-specific models?
+### Language-specific models do exist — and they are in the tournament
 
-- **Swahili:** there is no widely adopted, strong Swahili-only open-weight translation model.
-  The dedicated options found on Hugging Face are small/low-evidence (e.g. Masakhane M2M-100
-  418M news fine-tunes, small community models). `Helsinki-NLP/opus-mt-swc-en` is **Congo
-  Swahili (`swc`)**, not standard Swahili (`swh`), and should not be treated as a drop-in
-  Swahili champion. Modern translation-specialized multilingual models (Hy-MT3, Index-Translate,
-  TranslateGemma, NLLB) are the credible open-weight candidates.
-- **Arabic:** dedicated OPUS-MT `ar-en` is a legitimate fast baseline, but it is a small
-  ~230M model and likely trails the 2026 translation-specialized models on social text. General
-  Arabic-centric LLMs (Aya, Jais, Fanar, ALLaM, ...) are not translation-specialized and are not
-  in the default tournament; they can be added via the `openai_compatible` provider if you want
-  to test them. For **Egyptian/Moroccan Arabic**, also include `nllb_3_3b`, `seamless_v2`,
-  `index_translate_9b` and `translategemma_27b` (all list dialect coverage); Hy-MT3 lists Arabic
-  as one language without separate dialect codes.
-- **Turkish:** dedicated OPUS-MT `tr-en` is a strong tiny baseline; the larger
-  translation-specialized models are the main quality contenders.
+You are right that per-language specialized models exist. The credible ones we found are mostly
+small fine-tunes of OPUS-MT; they are now included in `configs/per_language.yaml` so they can be
+tested against the larger multilingual models:
+
+| Language | Specialized model | Base / size | License | Published evidence | Status / assessment |
+|---|---|---|---|---|---|
+| Swahili | `Rogendo/sw-en` | Marian fine-tune of `opus-mt-en-swc` on ~210k Swahili–English pairs | Apache-2.0 | No independent FLORES score | Added as `rogendo_sw_en`. A local smoke test on a social sentence gave a poor translation (`huduma` → "ministry"); test it, but do not assume it wins. |
+| Swahili | `DS4H-ICTU/linguo_mt_swh_en` | Marian fine-tune of `opus-mt-en-ROMANCE` | Apache-2.0 | Model card eval BLEU 11.05 | Added as `linguo_swh_en`; specialized baseline. |
+| Swahili | `Bildad/Swahili-English_Translation` | Same lineage as `Rogendo/sw-en` | MIT | No independent score | Not separately wired (duplicate lineage). |
+| Swahili | `lingvanex/swahili-to-english-translation` | CTranslate2 | MIT | No published score | Not wired (needs a CTranslate2 provider). |
+| Arabic | `Helsinki-NLP/opus-mt-tc-big-ar-en` | Marian, ~230M | CC-BY-4.0 | FLORES-101 BLEU 42.6; Tatoeba 47.3 | Already `opus_mt_ar_en`. |
+| Arabic | `miscovery/arabic-egyptian-to-english-77m` | Marian 77M, fine-tuned from `opus-mt-ar-en` | Apache-2.0 | Card reports Egyptian chrF++ 63.11 / BLEU 45.25; everyday Egyptian 67.03 / 46.59; MSA everyday 76.39 / 58.86 | Added as `miscovery_ar_eg_en`; local smoke test was good on both Egyptian and MSA. Worth testing. |
+| Turkish | `Helsinki-NLP/opus-mt-tc-big-tr-en` | Marian, ~230M | CC-BY-4.0 | FLORES-101 BLEU 37.6; Tatoeba 57.6 | Already `opus_mt_tr_en`. |
+| Turkish | `ckartal/turkish-to-english-finetuned-model` | Marian fine-tune of `opus-mt-tr-en` on Tatoeba | Apache-2.0 | BLEU 64.5 on Tatoeba (short sentences; not FLORES-comparable) | Added as `ckartal_tr_en`. |
+| Turkish | `LuigiJoseph/Turkish-to-English-ft` | E-commerce fine-tune of `ckartal/...` | Not specified | BLEU 62.45 on its own custom set | Not in default config (license unclear; niche e-commerce). |
+
+**Language-centric LLMs** are a different kind of specialization: Jais-3 / Fanar-2 / ALLaM / Aya
+Expanse (Arabic), Trendyol-LLM / CosmosGPT (Turkish), InkubaLM / Gemma-3-270M-Swahili (Swahili).
+They are general language models, not translation-specialized, and the small Swahili LLMs are
+unlikely to beat the 2026 translation-specialized models. They can be added through the
+`openai_compatible` provider if you want to test them.
+
+**Why specialized does not automatically mean stronger:** most language-specific translation
+models above are small (~77–300M) fine-tunes trained on limited news/Tatoeba/OPUS data. They can
+be excellent on short sentences or specific domains, but modern translation-specialized
+multilingual models are trained on much larger and broader data and may handle slang, dialect,
+hashtags and omissions better. The tournament tests both kinds on the same segments.
+
+Local CPU smoke tests on synthetic social examples illustrate the difference (not benchmark
+numbers):
+
+- `miscovery/arabic-egyptian-to-english-77m`: good on both Egyptian (`السعر غالي أوي بس الخدمة حلوة خالص 😅`
+  → "The price is too high, but the service is really good") and MSA.
+- `Rogendo/sw-en`: `Bei ni 4,500 lakini huduma ni nzuri sana 😊 #huduma` →
+  "The price I am about 4,500, but the ministry is excellent for me" (poor; `huduma` = service).
+- `DS4H-ICTU/linguo_mt_swh_en`: same sentence → "Bei is 4,500 but it is a number of #huduma"
+  (poor; consistent with its low eval BLEU).
+- `ckartal/turkish-to-english-finetuned-model`: `Fiyat 4500 TL ama kargo çok hızlı 🚚 @kargo #indirim`
+  → "The price is $4500, but the cargo is very fast @kargo#instruction" (gist OK; hashtag wrong).
+
+For **Egyptian/Moroccan Arabic**, also include `nllb_3_3b`, `seamless_v2`,
+`index_translate_9b` and `translategemma_27b` (all list dialect coverage); Hy-MT3 lists Arabic as
+one language without separate dialect codes.
 
 ## Provisional picks (before running your tournament)
 
@@ -50,10 +78,10 @@ These are **priors from published evidence**, not final answers:
 
 | Language | Provisional open-weight pick | Main challengers to test |
 |---|---|---|
-| Swahili → English | `hy_mt3_7b` (or `hy_mt3_30b_a3b` with enough VRAM) | `index_translate_9b` / `index_translate_35b_a3b`, `translategemma_27b`, `nllb_3_3b` |
-| Arabic MSA → English | `hy_mt3_7b` (or `hy_mt3_30b_a3b`) | `index_translate_9b` / `index_translate_35b_a3b`, `translategemma_27b`, `opus_mt_ar_en`, `nllb_3_3b` |
-| Egyptian / Moroccan Arabic → English | `index_translate_9b` or `translategemma_27b` | `nllb_3_3b`, `seamless_v2`, `hy_mt3_7b` |
-| Turkish → English | `hy_mt3_7b` (or `hy_mt3_30b_a3b`) | `index_translate_9b` / `index_translate_35b_a3b`, `translategemma_27b`, `opus_mt_tr_en`, `nllb_3_3b` |
+| Swahili → English | `hy_mt3_7b` (or `hy_mt3_30b_a3b` with enough VRAM) | `index_translate_9b` / `index_translate_35b_a3b`, `translategemma_27b`, `nllb_3_3b`, `rogendo_sw_en`, `linguo_swh_en` |
+| Arabic MSA → English | `hy_mt3_7b` (or `hy_mt3_30b_a3b`) | `index_translate_9b` / `index_translate_35b_a3b`, `translategemma_27b`, `opus_mt_ar_en`, `miscovery_ar_eg_en`, `nllb_3_3b` |
+| Egyptian / Moroccan Arabic → English | `index_translate_9b` or `translategemma_27b` | `nllb_3_3b`, `seamless_v2`, `hy_mt3_7b`, `miscovery_ar_eg_en` (MSA + Egyptian only) |
+| Turkish → English | `hy_mt3_7b` (or `hy_mt3_30b_a3b`) | `index_translate_9b` / `index_translate_35b_a3b`, `translategemma_27b`, `opus_mt_tr_en`, `ckartal_tr_en`, `nllb_3_3b` |
 
 The selection script chooses the highest-scoring candidate **per language pair** on your
 references. If different models win for Swahili, Arabic and Turkish, the final
@@ -79,11 +107,11 @@ place; OPUS-MT providers only process their own language (`source_langs` filter)
 ```bash
 .venv/bin/mtbench run --config configs/per_language.yaml \
   --run-name per_language_tournament \
-  --providers google_nmt,nllb_3_3b,seamless_v2,opus_mt_ar_en,opus_mt_tr_en
+  --providers google_nmt,nllb_3_3b,seamless_v2,opus_mt_ar_en,opus_mt_tr_en,rogendo_sw_en,linguo_swh_en,miscovery_ar_eg_en,ckartal_tr_en
 ```
 
-If you want a lighter run, drop `nllb_3_3b` and/or `seamless_v2`; keep `google_nmt` because it
-is the baseline. Google results are cached, so later runs reuse them.
+If you want a lighter run, drop `nllb_3_3b`, `seamless_v2` and/or `linguo_swh_en`; keep
+`google_nmt` because it is the baseline. Google results are cached, so later runs reuse them.
 
 ### 2. Run vLLM translation models one at a time
 
@@ -189,6 +217,8 @@ blind native-speaker review (or add references) before making the final choice.
 | Helsinki-NLP OPUS-MT big | CC-BY-4.0 | Yes with attribution |
 | NLLB-200 | CC-BY-NC-4.0 | Non-commercial |
 | SeamlessM4T-v2 | CC-BY-NC-4.0 | Non-commercial |
+| Rogendo/sw-en, DS4H-ICTU/linguo_mt_swh_en, miscovery/arabic-egyptian-to-english-77m, ckartal/turkish-to-english-finetuned-model | Apache-2.0 | Yes, with license terms |
+| Bildad/Swahili-English_Translation, lingvanex/swahili-to-english-translation | MIT | Yes, with license terms |
 
 Published benchmark evidence is mostly on FLORES (news/travel) and different metrics
 (TransRubric, COMET-22, MetricX, BLEU), so it cannot tell us which model wins on your
@@ -200,5 +230,6 @@ tweets/comments. That is why the tournament + `select_best_per_language.py` exis
 - Index-Translate model card and report: <https://huggingface.co/IndexTeam/Index-Translate-9B>, <https://arxiv.org/abs/2609.40181>
 - TranslateGemma model card and report: <https://huggingface.co/google/translategemma-27b-it>, <https://arxiv.org/abs/2601.09012>
 - OPUS-MT big models: <https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-ar-en>, <https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-tr-en>
+- Specialized fine-tunes: <https://huggingface.co/Rogendo/sw-en>, <https://huggingface.co/DS4H-ICTU/linguo_mt_swh_en>, <https://huggingface.co/miscovery/arabic-egyptian-to-english-77m>, <https://huggingface.co/ckartal/turkish-to-english-finetuned-model>
 - NLLB-200 model card / metrics: <https://huggingface.co/facebook/nllb-200-3.3B>
 - SeamlessM4T-v2: <https://huggingface.co/facebook/seamless-m4t-v2-large>

@@ -119,10 +119,10 @@ another for Arabic, another for Turkish) compared as `google_nmt` vs `open_weigh
 [docs/PER_LANGUAGE_MODELS.md](docs/PER_LANGUAGE_MODELS.md). In short:
 
 ```bash
-# 1. Run Google + local candidates into one run directory
+# 1. Run Google + local candidates (including language-specific fine-tunes)
 .venv/bin/mtbench run --config configs/per_language.yaml \
   --run-name per_language_tournament \
-  --providers google_nmt,nllb_3_3b,opus_mt_ar_en,opus_mt_tr_en
+  --providers google_nmt,nllb_3_3b,opus_mt_ar_en,opus_mt_tr_en,rogendo_sw_en,linguo_swh_en,miscovery_ar_eg_en,ckartal_tr_en
 
 # 2. Serve a vLLM candidate (one model at a time on one GPU) and run its provider
 vllm serve tencent/Hy-MT3-7B --port 8000

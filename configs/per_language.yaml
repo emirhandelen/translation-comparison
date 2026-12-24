@@ -284,6 +284,80 @@ providers:
     price_usd_per_million_output_chars: 0.0
     compute_usd_per_hour: 0.0
 
+  # --- Language-specific / fine-tuned candidates --------------------------
+  # Swahili-specific: fine-tuned from opus-mt-en-swc on ~210k Swahili-English
+  # pairs (Apache-2.0). Also the base of Bildad/Swahili-English_Translation.
+  rogendo_sw_en:
+    type: hf_seq2seq_local
+    enabled: false
+    model_id: Rogendo/sw-en
+    supported_sources: [sw]
+    supported_targets: [en]
+    source_langs: [sw]
+    device: auto
+    dtype: auto
+    num_beams: 4
+    max_new_tokens: 256
+    max_input_tokens: 512
+    price_usd_per_million_input_chars: 0.0
+    price_usd_per_million_output_chars: 0.0
+    compute_usd_per_hour: 0.0
+
+  # Swahili-specific fine-tune (Apache-2.0); model card reports eval BLEU 11.05,
+  # so treat it as a specialized baseline rather than a likely winner.
+  linguo_swh_en:
+    type: hf_seq2seq_local
+    enabled: false
+    model_id: DS4H-ICTU/linguo_mt_swh_en
+    supported_sources: [sw]
+    supported_targets: [en]
+    source_langs: [sw]
+    device: auto
+    dtype: auto
+    num_beams: 4
+    max_new_tokens: 256
+    max_input_tokens: 512
+    price_usd_per_million_input_chars: 0.0
+    price_usd_per_million_output_chars: 0.0
+    compute_usd_per_hour: 0.0
+
+  # Arabic + Egyptian Arabic -> English Marian fine-tune (Apache-2.0).
+  # Card reports Egyptian chrF++ 63.11 / BLEU 45.25 and everyday Egyptian
+  # chrF++ 67.03 / BLEU 46.59; a small diagnostic, not FLORES-200.
+  miscovery_ar_eg_en:
+    type: hf_seq2seq_local
+    enabled: false
+    model_id: miscovery/arabic-egyptian-to-english-77m
+    supported_sources: [ar, ar-EG]
+    supported_targets: [en]
+    source_langs: [ar, ar-EG]
+    device: auto
+    dtype: auto
+    num_beams: 4
+    max_new_tokens: 256
+    max_input_tokens: 512
+    price_usd_per_million_input_chars: 0.0
+    price_usd_per_million_output_chars: 0.0
+    compute_usd_per_hour: 0.0
+
+  # Turkish-specific Tatoeba fine-tune of opus-mt-tr-en (Apache-2.0).
+  # Card reports BLEU 64.5 on Tatoeba (short sentences; not FLORES-comparable).
+  ckartal_tr_en:
+    type: hf_seq2seq_local
+    enabled: false
+    model_id: ckartal/turkish-to-english-finetuned-model
+    supported_sources: [tr]
+    supported_targets: [en]
+    source_langs: [tr]
+    device: auto
+    dtype: auto
+    num_beams: 4
+    max_new_tokens: 256
+    max_input_tokens: 512
+    price_usd_per_million_input_chars: 0.0
+    price_usd_per_million_output_chars: 0.0
+    compute_usd_per_hour: 0.0
+
 metrics:
   compute_chrf: true
   compute_bleu: true
