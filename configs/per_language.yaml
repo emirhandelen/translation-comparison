@@ -1,0 +1,302 @@
+run_name: per_language_tournament
+output_dir: results
+
+data:
+  paths:
+    - data/flores_pilot.jsonl
+  source_langs: []
+  target_langs: []
+  domains: []
+
+languages:
+  en:
+    name: English
+    script: Latn
+    google: en
+    nllb: eng_Latn
+    seamless: eng
+    translategemma: en
+  sw:
+    name: Swahili
+    script: Latn
+    google: sw
+    nllb: swh_Latn
+    seamless: swh
+    translategemma: sw
+  ar:
+    name: Arabic (Modern Standard)
+    script: Arab
+    google: ar
+    nllb: arb_Arab
+    seamless: arb
+    translategemma: ar
+  ar-EG:
+    name: Egyptian Arabic
+    script: Arab
+    google: ar
+    nllb: arz_Arab
+    seamless: arz
+    translategemma: ar-EG
+  ar-MA:
+    name: Moroccan Arabic
+    script: Arab
+    google: ar
+    nllb: ary_Arab
+    seamless: ary
+    translategemma: ar-MA
+  tr:
+    name: Turkish
+    script: Latn
+    google: tr
+    nllb: tur_Latn
+    seamless: tur
+    translategemma: tr
+
+providers:
+  # -------------------------------------------------------------------------
+  # Baseline: Google Cloud Translation NMT (v2). No GPU needed.
+  # -------------------------------------------------------------------------
+  google_nmt:
+    type: google_nmt
+    enabled: true
+    model: nmt
+    api_key_env: GOOGLE_TRANSLATE_API_KEY
+    price_usd_per_million_input_chars: 20.0
+    price_usd_per_million_output_chars: 0.0
+    free_chars_per_month: 500000
+    timeout_s: 30
+    max_retries: 4
+
+  # -------------------------------------------------------------------------
+  # Open-weight candidates. Each one is run separately with --providers; the
+  # same run_name lets results accumulate, then select-best picks a winner per
+  # language. See docs/PER_LANGUAGE_MODELS.md.
+  # -------------------------------------------------------------------------
+
+  # --- Hugging Face translation-specialized LLMs served by vLLM/SGLang -----
+  # Start: vllm serve tencent/Hy-MT3-7B --port 8000
+  hy_mt3_7b:
+    type: openai_compatible
+    enabled: false
+    base_url: http://localhost:8000/v1
+    model: tencent/Hy-MT3-7B
+    api_key_env: LOCAL_LLM_API_KEY
+    api_key_default: EMPTY
+    temperature: 0.0
+    max_tokens: 1024
+    timeout_s: 120
+    max_retries: 2
+    prompt: |
+      Translate the following text into {target_language}. Note that you should only output the translated result without any additional explanation. Preserve names, numbers, hashtags, mentions, URLs and emojis.
+
+      {source_text}
+    price_usd_per_million_input_chars: 0.0
+    price_usd_per_million_output_chars: 0.0
+    compute_usd_per_hour: 0.0
+
+  # Start: vllm serve tencent/Hy-MT3-30B-A3B --port 8000
+  # Larger model; needs a bigger GPU or FP8/GGUF quantization.
+  hy_mt3_30b_a3b:
+    type: openai_compatible
+    enabled: false
+    base_url: http://localhost:8000/v1
+    model: tencent/Hy-MT3-30B-A3B
+    api_key_env: LOCAL_LLM_API_KEY
+    api_key_default: EMPTY
+    temperature: 0.0
+    max_tokens: 1024
+    timeout_s: 180
+    max_retries: 2
+    prompt: |
+      Translate the following text into {target_language}. Note that you should only output the translated result without any additional explanation. Preserve names, numbers, hashtags, mentions, URLs and emojis.
+
+      {source_text}
+    price_usd_per_million_input_chars: 0.0
+    price_usd_per_million_output_chars: 0.0
+    compute_usd_per_hour: 0.0
+
+  # Start: vllm serve IndexTeam/Index-Translate-9B --port 8000
+  index_translate_9b:
+    type: openai_compatible
+    enabled: false
+    base_url: http://localhost:8000/v1
+    model: IndexTeam/Index-Translate-9B
+    api_key_env: LOCAL_LLM_API_KEY
+    api_key_default: EMPTY
+    temperature: 0.0
+    max_tokens: 1024
+    timeout_s: 120
+    max_retries: 2
+    extra_body:
+      chat_template_kwargs:
+        enable_thinking: false
+    language_names:
+      sw: 斯瓦希里语
+      ar: 阿拉伯语
+      ar-EG: 阿拉伯语
+      ar-MA: 阿拉伯语
+      tr: 土耳其语
+      en: 英语
+    prompt: |
+      请将以下{source_language}文本翻译为{target_language}，直接输出翻译结果，不要进行任何解释。
+
+      {source_text}
+    price_usd_per_million_input_chars: 0.0
+    price_usd_per_million_output_chars: 0.0
+    compute_usd_per_hour: 0.0
+
+  # Start: vllm serve IndexTeam/Index-Translate-35B-A3B-preview --port 8000
+  # Preview checkpoint; needs a bigger GPU or quantization.
+  index_translate_35b_a3b:
+    type: openai_compatible
+    enabled: false
+    base_url: http://localhost:8000/v1
+    model: IndexTeam/Index-Translate-35B-A3B-preview
+    api_key_env: LOCAL_LLM_API_KEY
+    api_key_default: EMPTY
+    temperature: 0.0
+    max_tokens: 1024
+    timeout_s: 180
+    max_retries: 2
+    extra_body:
+      chat_template_kwargs:
+        enable_thinking: false
+    language_names:
+      sw: 斯瓦希里语
+      ar: 阿拉伯语
+      ar-EG: 阿拉伯语
+      ar-MA: 阿拉伯语
+      tr: 土耳其语
+      en: 英语
+    prompt: |
+      请将以下{source_language}文本翻译为{target_language}，直接输出翻译结果，不要进行任何解释。
+
+      {source_text}
+    price_usd_per_million_input_chars: 0.0
+    price_usd_per_million_output_chars: 0.0
+    compute_usd_per_hour: 0.0
+
+  # Google's open-weight translation model (gated Gemma license; HF_TOKEN needed
+  # on the server side). Start: vllm serve google/translategemma-12b-it --port 8000
+  translategemma_12b:
+    type: openai_compatible
+    enabled: false
+    base_url: http://localhost:8000/v1
+    model: google/translategemma-12b-it
+    message_format: translategemma
+    api_key_env: LOCAL_LLM_API_KEY
+    api_key_default: EMPTY
+    temperature: 0.0
+    max_tokens: 1024
+    timeout_s: 120
+    max_retries: 2
+    price_usd_per_million_input_chars: 0.0
+    price_usd_per_million_output_chars: 0.0
+    compute_usd_per_hour: 0.0
+
+  # Start: vllm serve google/translategemma-27b-it --port 8000
+  translategemma_27b:
+    type: openai_compatible
+    enabled: false
+    base_url: http://localhost:8000/v1
+    model: google/translategemma-27b-it
+    message_format: translategemma
+    api_key_env: LOCAL_LLM_API_KEY
+    api_key_default: EMPTY
+    temperature: 0.0
+    max_tokens: 1024
+    timeout_s: 180
+    max_retries: 2
+    price_usd_per_million_input_chars: 0.0
+    price_usd_per_million_output_chars: 0.0
+    compute_usd_per_hour: 0.0
+
+  # --- Local seq2seq models (transformers, no vLLM needed) ----------------
+  nllb_600m:
+    type: nllb_local
+    enabled: false
+    model_id: facebook/nllb-200-distilled-600M
+    device: auto
+    dtype: auto
+    num_beams: 4
+    max_new_tokens: 256
+    max_input_tokens: 512
+    price_usd_per_million_input_chars: 0.0
+    price_usd_per_million_output_chars: 0.0
+    compute_usd_per_hour: 0.0
+
+  nllb_3_3b:
+    type: nllb_local
+    enabled: false
+    model_id: facebook/nllb-200-3.3B
+    device: auto
+    dtype: auto
+    num_beams: 4
+    max_new_tokens: 256
+    max_input_tokens: 512
+    price_usd_per_million_input_chars: 0.0
+    price_usd_per_million_output_chars: 0.0
+    compute_usd_per_hour: 0.0
+
+  seamless_v2:
+    type: seamless_local
+    enabled: false
+    model_id: facebook/seamless-m4t-v2-large
+    device: auto
+    dtype: auto
+    num_beams: 4
+    max_new_tokens: 256
+    max_input_tokens: 512
+    price_usd_per_million_input_chars: 0.0
+    price_usd_per_million_output_chars: 0.0
+    compute_usd_per_hour: 0.0
+
+  # Dedicated OPUS-MT big models for Arabic/Turkish -> English (CC-BY-4.0).
+  opus_mt_ar_en:
+    type: hf_seq2seq_local
+    enabled: false
+    model_id: Helsinki-NLP/opus-mt-tc-big-ar-en
+    supported_sources: [ar]
+    supported_targets: [en]
+    source_langs: [ar]
+    device: auto
+    dtype: auto
+    num_beams: 4
+    max_new_tokens: 256
+    max_input_tokens: 512
+    price_usd_per_million_input_chars: 0.0
+    price_usd_per_million_output_chars: 0.0
+    compute_usd_per_hour: 0.0
+
+  opus_mt_tr_en:
+    type: hf_seq2seq_local
+    enabled: false
+    model_id: Helsinki-NLP/opus-mt-tc-big-tr-en
+    supported_sources: [tr]
+    supported_targets: [en]
+    source_langs: [tr]
+    device: auto
+    dtype: auto
+    num_beams: 4
+    max_new_tokens: 256
+    max_input_tokens: 512
+    price_usd_per_million_input_chars: 0.0
+    price_usd_per_million_output_chars: 0.0
+    compute_usd_per_hour: 0.0
+
+metrics:
+  compute_chrf: true
+  compute_bleu: true
+  chrf_word_order: 2
+  bleu_tokenize: none
+  lowercase: true
+  compute_comet: false
+  comet_model: Unbabel/wmt22-comet-da
+  comet_batch_size: 8
+  comet_gpus: 0
+
+report:
+  baseline: google_nmt
+  bootstrap_samples: 1000
+  confidence: 0.95
+  seed: 13

@@ -269,6 +269,7 @@ def _ops_overall_headers() -> list[str]:
 def _pair_headers() -> list[str]:
     return [
         "System",
+        "Model",
         "chrF++ [95% CI]",
         "BLEU",
         "COMET",
@@ -294,6 +295,7 @@ def _pair_rows(report: dict[str, Any], pair: str) -> list[list[Any]]:
         rows.append(
             [
                 name,
+                m.get("model") or provider.get("model") or "",
                 _chrf_cell(m),
                 _num(m.get("bleu")),
                 _num(m.get("comet")),
@@ -568,7 +570,7 @@ def _summary_rows(report: dict[str, Any]) -> list[dict[str, Any]]:
                 {
                     "provider": name,
                     "provider_type": provider.get("type"),
-                    "model": provider.get("model"),
+                    "model": metrics.get("model") or provider.get("model"),
                     "pair": pair,
                     "source_lang": source_lang,
                     "target_lang": target_lang,

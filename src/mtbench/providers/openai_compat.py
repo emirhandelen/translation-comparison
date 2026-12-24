@@ -48,15 +48,25 @@ class OpenAICompatibleProvider(BaseProvider):
         env_name = str(config.get("api_key_env") or "LOCAL_LLM_API_KEY")
         self._api_key = os.environ.get(env_name) or str(config.get("api_key_default") or "EMPTY")
         self.prompt_template = str(config.get("prompt") or DEFAULT_PROMPT)
-        # Validate the template early so a typo fails before any model calls.
-        try:
-            self.prompt_template.format(
-                target_language="English", source_language="Swahili", source_text="Habari"
-            )
-        except (KeyError, IndexError, ValueError) as exc:
+        self.message_format = str(config.get("message_format") or "text").lower()
+        if self.message_format not in {"text", "translategemma"}:
             raise ProviderConfigError(
-                f"Provider {name!r}: invalid prompt template: {exc}"
-            ) from exc
+                f"Provider {name!r}: unsupported message_format {self.message_format!r}; "
+                "use 'text' or 'translategemma'"
+            )
+        self.language_names = {
+            str(key): str(value) for key, value in (config.get("language_names") or {}).items()
+        }
+        # Validate the template early so a typo fails before any model calls.
+        if self.message_format == "text":
+            try:
+                self.prompt_template.format(
+                    target_language="English", source_language="Swahili", source_text="Habari"
+                )
+            except (KeyError, IndexError, ValueError) as exc:
+                raise ProviderConfigError(
+                    f"Provider {name!r}: invalid prompt template: {exc}"
+                ) from exc
         self.temperature = float(config.get("temperature", 0.0))
         self.max_tokens = int(config.get("max_tokens", 512))
         self.timeout_s = float(config.get("timeout_s", 120))
@@ -73,10 +83,15 @@ class OpenAICompatibleProvider(BaseProvider):
             "type": self.type_name,
             "model": self.model_id,
             "prompt": self.prompt_template,
+            "message_format": self.message_format,
+            "language_names": self.language_names,
             "temperature": self.temperature,
             "max_tokens": self.max_tokens,
             "extra_body": self.extra_body,
         }
+
+    def _prompt_language_name(self, lang: str) -> str:
+        return self.language_names.get(lang) or self.language_name(lang)
 
     def _error_message(self, response: requests.Response) -> str:
         message = ""
@@ -161,14 +176,33 @@ class OpenAICompatibleProvider(BaseProvider):
         return ""
 
     def translate(self, text: str, source_lang: str, target_lang: str) -> TranslationResult:
-        prompt = self.prompt_template.format(
-            target_language=self.language_name(target_lang),
-            source_language=self.language_name(source_lang),
-            source_text=text,
-        )
+        if self.message_format == "translategemma":
+            # TranslateGemma expects a structured content list with language codes.
+            src_code = self.code(source_lang, "translategemma")
+            tgt_code = self.code(target_lang, "translategemma")
+            messages: list[dict[str, Any]] = [
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "text",
+                            "source_lang_code": src_code,
+                            "target_lang_code": tgt_code,
+                            "text": text,
+                        }
+                    ],
+                }
+            ]
+        else:
+            prompt = self.prompt_template.format(
+                target_language=self._prompt_language_name(target_lang),
+                source_language=self._prompt_language_name(source_lang),
+                source_text=text,
+            )
+            messages = [{"role": "user", "content": prompt}]
         payload: dict[str, Any] = {
             "model": self.model_id,
-            "messages": [{"role": "user", "content": prompt}],
+            "messages": messages,
             "temperature": self.temperature,
             "max_tokens": self.max_tokens,
             "stream": False,

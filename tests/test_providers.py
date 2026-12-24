@@ -379,6 +379,145 @@ def test_nllb_provider_with_fake_stack(monkeypatch, languages):
     assert provider._model is None
 
 
+def test_hf_seq2seq_provider_with_fake_stack(monkeypatch, languages):
+    from mtbench.providers import hf_seq2seq as seq2seq_module
+
+    calls = {}
+
+    class FakeTokenizer:
+        @classmethod
+        def from_pretrained(cls, model_id):
+            return cls()
+
+        def __call__(self, text, return_tensors, truncation, max_length):
+            calls["tokenizer"] = {"text": text, "max_length": max_length}
+            return {"input_ids": FakeTensor((1, 6)), "attention_mask": FakeTensor((1, 6))}
+
+        def batch_decode(self, generated, skip_special_tokens):
+            return ["Hello"]
+
+    class FakeModel:
+        @classmethod
+        def from_pretrained(cls, model_id, **kwargs):
+            calls["load_kwargs"] = kwargs
+            return cls()
+
+        def to(self, device):
+            return self
+
+        def eval(self):
+            return self
+
+        def generate(self, **kwargs):
+            calls["generate_kwargs"] = kwargs
+            return FakeTensor((1, 8))
+
+    class FakeTransformers:
+        __version__ = "5.27.1"
+
+    monkeypatch.setattr(
+        seq2seq_module,
+        "_import_seq2seq_stack",
+        lambda: (FakeTorch, FakeTransformers, FakeModel, FakeTokenizer),
+    )
+    provider = seq2seq_module.HFSeq2SeqProvider(
+        "opus_mt_ar_en",
+        {
+            "type": "hf_seq2seq_local",
+            "model_id": "fake-opus",
+            "supported_sources": ["ar"],
+            "supported_targets": ["en"],
+            "device": "cpu",
+            "dtype": "float32",
+        },
+        languages,
+    )
+    assert provider.model == "fake-opus"
+    assert calls["load_kwargs"] == {"dtype": "float32", "weights_only": False}
+    result = provider.translate("أريد شراء هذا", "ar", "en")
+    assert result.text == "Hello"
+    assert result.input_tokens == 6
+    assert result.output_tokens == 7
+    assert calls["generate_kwargs"]["num_beams"] == 4
+    assert calls["generate_kwargs"]["do_sample"] is False
+    with pytest.raises(Exception, match="does not support source language"):
+        provider.translate("Habari", "sw", "en")
+    provider.close()
+    assert provider._model is None
+
+
+def test_openai_compatible_translategemma_message_format(monkeypatch, languages):
+    session = FakeSession(
+        [
+            FakeResponse(
+                payload={
+                    "choices": [{"message": {"content": "Hello"}}],
+                    "usage": {"prompt_tokens": 5, "completion_tokens": 1},
+                }
+            )
+        ]
+    )
+    monkeypatch.setattr("mtbench.providers.openai_compat.requests.Session", lambda: session)
+    provider = OpenAICompatibleProvider(
+        "translategemma_27b",
+        {
+            "type": "openai_compatible",
+            "base_url": "http://localhost:8000/v1",
+            "model": "google/translategemma-27b-it",
+            "message_format": "translategemma",
+            "max_retries": 0,
+        },
+        languages,
+    )
+    result = provider.translate("Habari yako", "sw", "en")
+    assert result.text == "Hello"
+    payload = session.calls[0][1]["json"]
+    assert payload["messages"] == [
+        {
+            "role": "user",
+            "content": [
+                {
+                    "type": "text",
+                    "source_lang_code": "sw",
+                    "target_lang_code": "en",
+                    "text": "Habari yako",
+                }
+            ],
+        }
+    ]
+
+
+def test_openai_compatible_prompt_language_names(monkeypatch, languages):
+    session = FakeSession(
+        [
+            FakeResponse(
+                payload={
+                    "choices": [{"message": {"content": "Hello"}}],
+                    "usage": {},
+                }
+            )
+        ]
+    )
+    monkeypatch.setattr("mtbench.providers.openai_compat.requests.Session", lambda: session)
+    provider = OpenAICompatibleProvider(
+        "index_translate_9b",
+        {
+            "type": "openai_compatible",
+            "base_url": "http://localhost:8000/v1",
+            "model": "IndexTeam/Index-Translate-9B",
+            "prompt": "请将以下{source_language}文本翻译为{target_language}：\n\n{source_text}",
+            "language_names": {"sw": "斯瓦希里语", "en": "英语"},
+            "max_retries": 0,
+        },
+        languages,
+    )
+    assert provider.translate("Habari yako", "sw", "en").text == "Hello"
+    content = session.calls[0][1]["json"]["messages"][0]["content"]
+    assert "斯瓦希里语" in content
+    assert "英语" in content
+    assert "Habari yako" in content
+
+
 def test_seamless_provider_with_fake_stack(monkeypatch, languages):
     from mtbench.providers import seamless as seamless_module
 

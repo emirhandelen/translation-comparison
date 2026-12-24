@@ -31,6 +31,8 @@ class TranslationResult:
     input_tokens: int | None = None
     output_tokens: int | None = None
     extra: dict[str, Any] = field(default_factory=dict)
+    # Optional per-call model identifier (used by routed/selected providers).
+    model: str | None = None
 
 
 class BaseProvider(ABC):

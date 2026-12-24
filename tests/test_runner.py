@@ -19,11 +19,22 @@ ROOT = Path(__file__).resolve().parents[1]
 class FakeProvider(BaseProvider):
     type_name = "fake"
 
-    def __init__(self, name, config, languages, calls, *, fail_texts=(), auth_fail_at=None):
+    def __init__(
+        self,
+        name,
+        config,
+        languages,
+        calls,
+        *,
+        fail_texts=(),
+        auth_fail_at=None,
+        result_model=None,
+    ):
         super().__init__(name, config, languages)
         self.calls = calls
         self.fail_texts = set(fail_texts)
         self.auth_fail_at = auth_fail_at
+        self.result_model = result_model
         self.closed = False
 
     @property
@@ -44,6 +55,7 @@ class FakeProvider(BaseProvider):
             input_tokens=3,
             output_tokens=4,
             extra={"ok": True},
+            model=self.result_model,
         )
 
     def close(self):
@@ -188,6 +200,60 @@ def test_limit_and_data_override(monkeypatch, base_config, tmp_path):
     raw2, _ = runner.run_benchmark(base_config, limit=2, progress=False)
     assert len(raw2["fake"]) == 2
     assert len(calls) == 2
+
+
+def test_provider_source_filter_and_per_row_model(monkeypatch, base_config):
+    base_config["providers"]["fake_all"] = {
+        "type": "nllb_local",
+        "enabled": True,
+        "model_id": "fake-model",
+    }
+    base_config["providers"]["fake_ar"] = {
+        "type": "nllb_local",
+        "enabled": True,
+        "model_id": "fake-model",
+        "source_langs": ["ar"],
+    }
+    base_config["providers"]["fake_none"] = {
+        "type": "nllb_local",
+        "enabled": True,
+        "model_id": "fake-model",
+        "source_langs": ["xx"],
+    }
+    calls = []
+
+    def fake_build(name, config, languages):
+        result_model = "model-ar" if name == "fake_ar" else None
+        return FakeProvider(
+            name,
+            config["providers"][name],
+            languages,
+            calls,
+            result_model=result_model,
+        )
+
+    monkeypatch.setattr(runner, "build_provider", fake_build)
+    raw, out_root = runner.run_benchmark(
+        base_config,
+        provider_names=["fake_all", "fake_ar", "fake_none"],
+        progress=False,
+    )
+    assert len(raw["fake_all"]) == 3
+    assert [row["id"] for row in raw["fake_ar"]] == ["r2"]
+    assert raw["fake_ar"][0]["model"] == "model-ar"
+    assert "fake_none" not in raw
+    assert not (out_root / "raw" / "fake_none.jsonl").exists()
+
+    # Cached per-row model is preserved.
+    calls.clear()
+    raw2, _ = runner.run_benchmark(
+        base_config,
+        provider_names=["fake_ar"],
+        progress=False,
+    )
+    assert calls == []
+    assert raw2["fake_ar"][0]["model"] == "model-ar"
+    assert raw2["fake_ar"][0]["cached"] is True
 
 
 def test_load_raw_results(monkeypatch, base_config):

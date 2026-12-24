@@ -112,6 +112,34 @@ Reports are written to `results/<run_name>/`. Open `results/google_smoke/report.
 > config, as long as they are defined there. Without `--providers`, only providers with
 > `enabled: true` run.
 
+## 4b. Per-language best open-weight model
+
+If you want a **different open-weight model per language** (for example, one model for Swahili,
+another for Arabic, another for Turkish) compared as `google_nmt` vs `open_weight_best`, follow
+[docs/PER_LANGUAGE_MODELS.md](docs/PER_LANGUAGE_MODELS.md). In short:
+
+```bash
+# 1. Run Google + local candidates into one run directory
+.venv/bin/mtbench run --config configs/per_language.yaml \
+  --run-name per_language_tournament \
+  --providers google_nmt,nllb_3_3b,opus_mt_ar_en,opus_mt_tr_en
+
+# 2. Serve a vLLM candidate (one model at a time on one GPU) and run its provider
+vllm serve tencent/Hy-MT3-7B --port 8000
+.venv/bin/mtbench run --config configs/per_language.yaml \
+  --run-name per_language_tournament --providers google_nmt,hy_mt3_7b
+# stop vLLM, serve the next model, e.g. IndexTeam/Index-Translate-9B, and run index_translate_9b
+# (or google/translategemma-27b-it -> translategemma_27b)
+
+# 3. Pick the best model per language and build the final comparison
+.venv/bin/python scripts/select_best_per_language.py \
+  --run-dir results/per_language_tournament --metric chrf
+```
+
+The final report is written to `results/per_language_tournament/best_per_language/` and
+contains providers `google_nmt` and `open_weight_best`, with the selected model shown per
+language.
+
 ## 5. Full FLORES pilot comparison
 
 The pilot data has 450 segments (150 each for Swahili, Arabic MSA and Turkish -> English).

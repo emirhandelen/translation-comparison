@@ -433,6 +433,7 @@ def evaluate_run(
     run_name: str,
     raw_by_provider: dict[str, list[dict[str, Any]]],
     config: dict[str, Any],
+    comet_scorer: CometScorer | None = None,
 ) -> dict[str, Any]:
     if not raw_by_provider:
         raise ValueError("No raw results to evaluate")
@@ -440,8 +441,7 @@ def evaluate_run(
     report_cfg = config.get("report", {})
     languages = config.get("languages", {})
 
-    comet_scorer = None
-    if metrics_cfg.get("compute_comet", False):
+    if comet_scorer is None and metrics_cfg.get("compute_comet", False):
         try:
             comet_scorer = CometScorer(
                 model_name=str(metrics_cfg.get("comet_model", "Unbabel/wmt22-comet-da")),
@@ -480,6 +480,11 @@ def evaluate_run(
                 pricing=pricing,
                 comet_scorer=comet_scorer,
             )
+            pair_models = sorted(
+                {str(row["model"]) for row in pair_rows if row.get("model")}
+            )
+            if pair_models:
+                pair_metrics["model"] = ", ".join(pair_models)
             pairs_metrics[pair] = pair_metrics
             pair_segment_scores[pair] = segment_scores
 

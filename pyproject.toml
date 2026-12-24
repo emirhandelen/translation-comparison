@@ -19,6 +19,7 @@ local = [
     "torch>=2.2",
     "transformers>=4.51",
     "sentencepiece>=0.2",
+    "sacremoses>=0.1",
     "accelerate>=0.30",
 ]
 seamless = [

@@ -77,6 +77,16 @@ def test_cli_list_and_validate(monkeypatch, tmp_path, capsys):
     assert "sw->en: 1" in out
 
 
+def test_per_language_config_is_valid(capsys):
+    config_path = ROOT / "configs" / "per_language.yaml"
+    assert cli.main(["list-providers", "--config", str(config_path)]) == 0
+    out = capsys.readouterr().out
+    assert "hy_mt3_7b" in out
+    assert "index_translate_9b" in out
+    assert "opus_mt_ar_en" in out
+    assert "translategemma_27b" in out
+
+
 def test_cli_check_env(tmp_path, capsys):
     config_path = _write_config(tmp_path)
     assert cli.main(["check-env", "--config", str(config_path)]) == 0

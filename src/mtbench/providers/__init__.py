@@ -12,6 +12,7 @@ from .base import (
     TranslationResult,
 )
 from .google_nmt import GoogleNMTProvider
+from .hf_seq2seq import HFSeq2SeqProvider
 from .nllb import NLLBProvider
 from .openai_compat import OpenAICompatibleProvider
 from .seamless import SeamlessProvider
@@ -20,6 +21,7 @@ PROVIDER_CLASSES: dict[str, type[BaseProvider]] = {
     "google_nmt": GoogleNMTProvider,
     "nllb_local": NLLBProvider,
     "seamless_local": SeamlessProvider,
+    "hf_seq2seq_local": HFSeq2SeqProvider,
     "openai_compatible": OpenAICompatibleProvider,
 }
 

@@ -10,6 +10,11 @@ translating social posts, comments, tweets and similar consumer text into Englis
 > **Looking for existing benchmark tables?** See
 > [docs/EXISTING_COMPARISONS.md](docs/EXISTING_COMPARISONS.md) for published Google Translate
 > vs NLLB / LLM comparisons (with caveats), and why we still need to run our own comparison.
+>
+> **Want a different open-weight model per language?** See
+> [docs/PER_LANGUAGE_MODELS.md](docs/PER_LANGUAGE_MODELS.md) for the per-language candidates
+> (Hy-MT3, Index-Translate, TranslateGemma, OPUS-MT, NLLB, Seamless), the tournament workflow,
+> and the `google_nmt` vs `open_weight_best` comparison.
 
 The first pilot covers **Swahili, Arabic (MSA) and Turkish -> English**. The config also
 defines Egyptian and Moroccan Arabic and is easy to extend to other languages.
@@ -20,6 +25,9 @@ defines Egyptian and Moroccan Arabic and is easy to extend to other languages.
 |---|---|
 | `src/mtbench/` | Benchmark harness: data loading, provider adapters, incremental cache, metrics, paired comparisons, reports |
 | `configs/pilot.yaml` | Language mappings, providers, pricing, metrics and report settings |
+| `configs/per_language.yaml` | Candidates for per-language best-model selection (Google + open-weight translation models) |
+| `docs/PER_LANGUAGE_MODELS.md` | Per-language model landscape, tournament workflow, and `google_nmt` vs `open_weight_best` report |
+| `scripts/select_best_per_language.py` | Picks the best open-weight model per language pair and builds the final comparison report |
 | `data/flores_pilot.jsonl` | 450-segment FLORES-200 sanity-check set (150 each for Swahili/Arabic/Turkish -> English) |
 | `data/social_smoke.jsonl` | 9 synthetic social-style examples for pipeline checks only |
 | `data/README.md` | JSONL schema and guidance for collecting the real social-media test set |
@@ -57,6 +65,9 @@ defines Egyptian and Moroccan Arabic and is easy to extend to other languages.
 - **SeamlessM4T-v2**'s processor call was verified with `transformers` 5.x (the `[seamless]`
   extra now includes `protobuf` and `tiktoken`, which its tokenizer needs). Full generation was
   not run on this CPU-only machine because the checkpoint is 2.3B parameters.
+- **OPUS-MT Arabic → English** (`Helsinki-NLP/opus-mt-ar-en`, same family as the
+  `opus-mt-tc-big-ar-en` candidate) was loaded and translated on CPU; the `hf_seq2seq_local`
+  provider includes a fallback for legacy `.bin` checkpoints under PyTorch 2.6+.
 - **Google NMT has not been run yet** because no API key is configured in this workspace.
   Once `GOOGLE_TRANSLATE_API_KEY` is set, the same harness will run it and produce paired
   comparisons.

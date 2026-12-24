@@ -158,13 +158,31 @@ def run_benchmark(
         cache_path = cache_dir / f"{provider_name}.jsonl"
         cache = {} if force else _load_cache(cache_path)
 
+        provider_spec = config["providers"].get(provider_name, {})
+        provider_records = records
+        source_filter = set(provider_spec.get("source_langs") or [])
+        target_filter = set(provider_spec.get("target_langs") or [])
+        if source_filter:
+            provider_records = [r for r in provider_records if r.source_lang in source_filter]
+        if target_filter:
+            provider_records = [r for r in provider_records if r.target_lang in target_filter]
+        if not provider_records:
+            if progress:
+                print(
+                    f"[mtbench] {provider_name}: no records match its source_langs/target_langs filter; skipping",
+                    file=sys.stderr,
+                    flush=True,
+                )
+            provider.close()
+            continue
+
         rows: list[dict[str, Any]] = []
         started = time.time()
         new_calls = 0
         cached_calls = 0
         try:
-            total = len(records)
-            for index, record in enumerate(records, start=1):
+            total = len(provider_records)
+            for index, record in enumerate(provider_records, start=1):
                 cache_key = provider.cache_key(
                     record.source_text, record.source_lang, record.target_lang
                 )
@@ -181,7 +199,7 @@ def run_benchmark(
                             record,
                             provider_name,
                             provider_type,
-                            model,
+                            str(cached_entry.get("model") or model),
                             cache_key,
                             hypothesis=str(cached_entry["text"]),
                             cached=True,
@@ -211,9 +229,11 @@ def run_benchmark(
                     if not hypothesis:
                         raise ValueError("provider returned an empty translation")
                     new_calls += 1
+                    row_model = result.model or model
                     entry = {
                         "cache_key": cache_key,
                         "text": hypothesis,
+                        "model": row_model,
                         "input_chars": result.input_chars,
                         "output_chars": result.output_chars,
                         "input_tokens": result.input_tokens,
@@ -227,7 +247,7 @@ def run_benchmark(
                             record,
                             provider_name,
                             provider_type,
-                            model,
+                            row_model,
                             cache_key,
                             hypothesis=hypothesis,
                             cached=False,
@@ -253,7 +273,7 @@ def run_benchmark(
                             latency_ms=latency_ms,
                         )
                     )
-                    for remaining in records[index:]:
+                    for remaining in provider_records[index:]:
                         remaining_key = provider.cache_key(
                             remaining.source_text, remaining.source_lang, remaining.target_lang
                         )

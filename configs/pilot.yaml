@@ -18,36 +18,42 @@ languages:
     google: en
     nllb: eng_Latn
     seamless: eng
+    translategemma: en
   sw:
     name: Swahili
     script: Latn
     google: sw
     nllb: swh_Latn
     seamless: swh
+    translategemma: sw
   ar:
     name: Arabic (Modern Standard)
     script: Arab
     google: ar
     nllb: arb_Arab
     seamless: arb
+    translategemma: ar
   ar-EG:
     name: Egyptian Arabic
     script: Arab
     google: ar
     nllb: arz_Arab
     seamless: arz
+    translategemma: ar-EG
   ar-MA:
     name: Moroccan Arabic
     script: Arab
     google: ar
     nllb: ary_Arab
     seamless: ary
+    translategemma: ar-MA
   tr:
     name: Turkish
     script: Latn
     google: tr
     nllb: tur_Latn
     seamless: tur
+    translategemma: tr
 
 providers:
   # ---------------------------------------------------------------------------
