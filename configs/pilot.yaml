@@ -1,0 +1,162 @@
+run_name: pilot_flores_sw_ar_tr_to_en
+output_dir: results
+
+data:
+  paths:
+    - data/flores_pilot.jsonl
+  # Optional filters (empty = no filter):
+  source_langs: []
+  target_langs: []
+  domains: []
+
+# Canonical language keys used in the JSONL data. Each provider gets its own code.
+# Add new languages here; keep the provider-specific codes accurate.
+languages:
+  en:
+    name: English
+    script: Latn
+    google: en
+    nllb: eng_Latn
+    seamless: eng
+  sw:
+    name: Swahili
+    script: Latn
+    google: sw
+    nllb: swh_Latn
+    seamless: swh
+  ar:
+    name: Arabic (Modern Standard)
+    script: Arab
+    google: ar
+    nllb: arb_Arab
+    seamless: arb
+  ar-EG:
+    name: Egyptian Arabic
+    script: Arab
+    google: ar
+    nllb: arz_Arab
+    seamless: arz
+  ar-MA:
+    name: Moroccan Arabic
+    script: Arab
+    google: ar
+    nllb: ary_Arab
+    seamless: ary
+  tr:
+    name: Turkish
+    script: Latn
+    google: tr
+    nllb: tur_Latn
+    seamless: tur
+
+providers:
+  # ---------------------------------------------------------------------------
+  # Google Cloud Translation - Basic (v2), NMT model. Cheapest Google baseline.
+  # First 500k input characters/month are free on a billing-enabled GCP project.
+  # ---------------------------------------------------------------------------
+  google_nmt:
+    type: google_nmt
+    enabled: true
+    model: nmt
+    api_key_env: GOOGLE_TRANSLATE_API_KEY
+    price_usd_per_million_input_chars: 20.0
+    price_usd_per_million_output_chars: 0.0
+    free_chars_per_month: 500000
+    timeout_s: 30
+    max_retries: 4
+
+  # ---------------------------------------------------------------------------
+  # Hugging Face: NLLB-200 distilled 600M, run locally with transformers.
+  # CPU-runnable (slow); GPU strongly recommended. CC-BY-NC-4.0 license.
+  # ---------------------------------------------------------------------------
+  nllb_600m:
+    type: nllb_local
+    enabled: true
+    model_id: facebook/nllb-200-distilled-600M
+    device: auto            # auto | cpu | cuda | mps
+    dtype: auto             # auto | float32 | float16 | bfloat16
+    num_beams: 4
+    max_new_tokens: 256
+    max_input_tokens: 512
+    price_usd_per_million_input_chars: 0.0
+    price_usd_per_million_output_chars: 0.0
+    compute_usd_per_hour: 0.0
+
+  nllb_3_3b:
+    type: nllb_local
+    enabled: false
+    model_id: facebook/nllb-200-3.3B
+    device: auto
+    dtype: auto
+    num_beams: 4
+    max_new_tokens: 256
+    max_input_tokens: 512
+    price_usd_per_million_input_chars: 0.0
+    price_usd_per_million_output_chars: 0.0
+    compute_usd_per_hour: 0.0
+
+  # ---------------------------------------------------------------------------
+  # Hugging Face: SeamlessM4T-v2-large, text-to-text. Needs the [seamless]
+  # extra. 2.3B params, CC-BY-NC-4.0 license. Text input supports 96 languages.
+  # ---------------------------------------------------------------------------
+  seamless_v2:
+    type: seamless_local
+    enabled: false
+    model_id: facebook/seamless-m4t-v2-large
+    device: auto
+    dtype: auto
+    num_beams: 4
+    max_new_tokens: 256
+    max_input_tokens: 512
+    price_usd_per_million_input_chars: 0.0
+    price_usd_per_million_output_chars: 0.0
+    compute_usd_per_hour: 0.0
+
+  # ---------------------------------------------------------------------------
+  # Hugging Face LLM served through a local OpenAI-compatible endpoint
+  # (vLLM, SGLang, llama.cpp, Ollama, ...). Start the server yourself, then
+  # enable this provider. Any model ID the server exposes works.
+  # ---------------------------------------------------------------------------
+  qwen3_8b:
+    type: openai_compatible
+    enabled: false
+    base_url: http://localhost:8000/v1
+    model: Qwen/Qwen3-8B
+    api_key_env: LOCAL_LLM_API_KEY
+    api_key_default: EMPTY
+    temperature: 0.0
+    max_tokens: 512
+    timeout_s: 120
+    max_retries: 2
+    # For Qwen3 on vLLM/SGLang, disable thinking mode so the output is only the
+    # translation. Uncomment if your server supports chat_template_kwargs.
+    # extra_body:
+    #   chat_template_kwargs:
+    #     enable_thinking: false
+    prompt: |
+      Translate the message below into {target_language}.
+      Preserve the meaning, tone, names, numbers, hashtags, mentions, URLs and emojis.
+      Output only the translation with no explanation, quotes or notes.
+
+      Message:
+      {source_text}
+    price_usd_per_million_input_chars: 0.0
+    price_usd_per_million_output_chars: 0.0
+    compute_usd_per_hour: 0.0
+
+metrics:
+  compute_chrf: true
+  compute_bleu: true
+  chrf_word_order: 2          # 2 = chrF++
+  bleu_tokenize: none         # "none" is safer for multilingual text than 13a
+  lowercase: true
+  compute_comet: false
+  comet_model: Unbabel/wmt22-comet-da
+  comet_batch_size: 8
+  comet_gpus: 0
+
+report:
+  baseline: google_nmt
+  bootstrap_samples: 1000
+  confidence: 0.95
+  seed: 13
