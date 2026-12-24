@@ -6,6 +6,10 @@ translating social posts, comments, tweets and similar consumer text into Englis
 > **Running on a CUDA GPU machine?** Follow the step-by-step guide in
 > [RUNNING.md](RUNNING.md) (setup, CUDA verification, background runs, models, and
 > troubleshooting).
+>
+> **Looking for existing benchmark tables?** See
+> [docs/EXISTING_COMPARISONS.md](docs/EXISTING_COMPARISONS.md) for published Google Translate
+> vs NLLB / LLM comparisons (with caveats), and why we still need to run our own comparison.
 
 The first pilot covers **Swahili, Arabic (MSA) and Turkish -> English**. The config also
 defines Egyptian and Moroccan Arabic and is easy to extend to other languages.
